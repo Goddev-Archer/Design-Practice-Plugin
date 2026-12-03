@@ -76,16 +76,16 @@ Installiere und konfiguriere bitte das Open-Source-Plugin **Design-Practice-Plug
 ### 5. MCP-Server & Agent-Skills in meiner KI-Umgebung registrieren
 - Ermittle die MCP-Konfigurationsdatei meines aktuellen KI-Desktops (z. B. `~/.gemini/config/mcp_config.json` bei Antigravity, `claude_desktop_config.json` bei Claude Desktop, bzw. die Vorlagen unter `<repo>/templates/mcp-configs/`).
 - Füge den Server `design-practice` hinzu, **ohne bestehende `mcpServers`-Einträge zu überschreiben**:
-  ```json
-  {
-    "mcpServers": {
-      "design-practice": {
-        "command": "<ABSOLUTER_PFAD_ZUR_BINARY>",
-        "args": ["serve"]
-      }
-    }
-  }
-  ```
+┌────────────────────────────────────────────────┐.json┌───────┐
+│  {                                                           │
+│    "mcpServers": {                                           │ 
+│      "design-practice":{                                     │
+│        "command": "<ABSOLUTE_PATH_TO_BINARY>",               │
+│        "args": ["serve"]                                     │
+│      }                                                       │
+│    }                                                         │
+│  }                                                           │
+└──────────────────────────────────────────────────────────────┘
 - Kopiere die beiden Skills `<repo>/skills/design-inspector` und `<repo>/skills/index-import` in das passende Skills-Verzeichnis meines KI-Desktops (z. B. `~/.gemini/config/skills/` bei Antigravity).
 
 ### 6. Bridge-Token erzeugen & manuelle Browser-Schritte ausgeben
