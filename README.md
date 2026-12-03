@@ -20,6 +20,8 @@ Author: **Goddev Archer** · License: **MIT**
 
 ## Quickstart
 
+> **AI-Assisted Setup:** Want an AI coding assistant (Antigravity, Claude Code, Cursor, OpenCode, Cline) to install and configure everything automatically? Copy the ready-to-use prompt from [INSTALL_WITH_AI.md](./INSTALL_WITH_AI.md).
+
 ### 1. Build the Rust Binary
 ```bash
 cargo build --release
