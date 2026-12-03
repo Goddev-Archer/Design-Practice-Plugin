@@ -28,16 +28,18 @@ Please install and configure the open-source **Design-Practice-Plugin** (`https:
 ### 5. Register MCP Server & Agent Skills
 - Locate the MCP configuration file of my current AI desktop (e.g. `~/.gemini/config/mcp_config.json` for Antigravity, `claude_desktop_config.json` for Claude Desktop, or check `<repo>/templates/mcp-configs/`).
 - Add the `design-practice` server entry **without overwriting existing `mcpServers` entries**:
-  ```json
-  {
-    "mcpServers": {
-      "design-practice": {
-        "command": "<ABSOLUTE_PATH_TO_BINARY>",
-        "args": ["serve"]
-      }
-    }
-  }
-  ```
+
+┌────────────────────────────────────────────────┐.json┌───────┐
+│  {                                                           │
+│    "mcpServers": {                                           │ 
+│      "design-practice":{                                     │
+│        "command": "<ABSOLUTE_PATH_TO_BINARY>",               │
+│        "args": ["serve"]                                     │
+│      }                                                       │
+│    }                                                         │
+│  }                                                           │
+└──────────────────────────────────────────────────────────────┘
+  
 - Copy `<repo>/skills/design-inspector` and `<repo>/skills/index-import` into my AI desktop's skills directory (e.g. `~/.gemini/config/skills/` for Antigravity).
 
 ### 6. Generate Bridge Token & Provide Final Browser Checklist
