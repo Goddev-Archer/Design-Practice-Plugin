@@ -55,11 +55,20 @@ git push origin main
 
 ## 4. How Others (and Other AI Desktops) Consume the Published Index
 
-Once pushed to a public Git host (GitHub, GitLab, Codeberg, Gitea), share the **raw JSON URL**, for example:
+Treat the index as its **own standalone Git repository** (e.g. `<owner>/Design-Practice-Index`) separate from the plugin codebase.
+
+### Public Index Repository (Direct Raw URL)
+Once pushed to a public Git host (GitHub, GitLab, Codeberg, Gitea), share the **raw JSON URL**:
 - GitHub: `https://raw.githubusercontent.com/<owner>/<repo>/main/design-practice-index.json`
 - Codeberg: `https://codeberg.org/<owner>/<repo>/raw/branch/main/design-practice-index.json`
 
-Any user on any MCP-compatible AI desktop can then merge it into their own local index without losing existing entries:
+Any user on any MCP-compatible AI desktop can merge it without losing existing entries:
 - Via slash command: `/index-import https://raw.githubusercontent.com/<owner>/<repo>/main/design-practice-index.json`
 - Via MCP tool: `index_import(source: "<raw-url>")`
 - Via CLI: `design-practice-mcp index import <raw-url>`
+
+### Private GitHub Index Repository (via `gh` CLI / GitHub Integration)
+If the standalone index repo is private, an agent with authenticated `gh` CLI access fetches it directly without exposing the repo publicly:
+1. Run `gh api repos/<owner>/<repo>/contents/design-practice-index.json --jq .content` and base64-decode the response.
+2. Pass the decoded JSON into `index_import(json_content: "<decoded-json>")`.
+3. User prompt shortcut: `/index-import <owner>/<repo>`

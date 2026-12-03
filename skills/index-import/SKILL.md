@@ -13,9 +13,10 @@ Use this skill whenever the user invokes `/index-import` or asks to upload, impo
 ## Workflow: Import & Merge into Existing Index
 1. **Identify the input source** provided by the user:
    - A local `.json` file path (or an attached/uploaded JSON file in the chat)
-   - A public `https://` raw URL (e.g. `https://raw.githubusercontent.com/<user>/<repo>/main/design-practice-index.json`)
+   - A **public** `https://` raw URL (e.g. `https://raw.githubusercontent.com/<owner>/<repo>/main/design-practice-index.json`)
+   - A **private or public GitHub repository** (`<owner>/<repo>`, e.g. `Goddev-Archer/Design-Practice-Index`) — fetch `design-practice-index.json` via `gh api repos/<owner>/<repo>/contents/design-practice-index.json --jq .content`, base64-decode it, and pass the decoded JSON via `index_import(json_content: ...)`
    - Inline JSON pasted directly into the message
-   - If the user did not supply a source yet, ask them for a file path, pasted JSON, or public raw URL.
+   - If the user did not supply a source yet, ask them for a file path, GitHub repo (`owner/repo`), pasted JSON, or public raw URL.
 2. **Merge safely using `index_import`:**
    - Call the MCP tool `index_import` with either `source` (file path or public HTTPS URL) or `json_content` (inline JSON).
    - `index_import` **merges** into the existing SQLite index (never wipes unrelated entries) and automatically rejects unsafe/private URLs (`localhost`, RFC1918, `file://`, `chrome://`).
