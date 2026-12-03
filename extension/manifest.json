@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Design Practice Inspector",
+  "version": "0.1.0",
+  "description": "Privacy-first AI design inspector with strict tab isolation, license-safe token extraction, element picker, and hover animation capture.",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "activeTab",
+    "scripting",
+    "storage",
+    "notifications",
+    "debugger",
+    "offscreen",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Design Practice Inspector",
+    "default_popup": "popup.html"
+  }
+}

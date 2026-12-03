@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/design-practice-mcp",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+authors = ["Goddev Archer"]
+license = "MIT"
+description = "Universal MCP design index & privacy-first browser inspector for AI desktops and open-source agentic coding tools."
+repository = "https://github.com/goddev-archer/design-practice-plugin"
+
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = "s"

@@ -1,0 +1,21 @@
+{
+  "name": "design-practice-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Privacy-first MV3 browser extension for Design-Practice MCP (strict tab isolation, copyright-safe token/motion inspector, element picker, and hover recording).",
+  "author": "Goddev Archer",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.312",
+    "esbuild": "^0.25.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

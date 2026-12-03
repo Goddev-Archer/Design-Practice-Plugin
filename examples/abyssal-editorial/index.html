@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABYSSAL — Bioluminescent Deep-Sea Editorial</title>
+  <meta name="author" content="Goddev Archer" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-viewport WebGL2 underwater simulation (heightfield ripples, caustics, metaball lens, bioluminescent particles) -->
+  <canvas id="abyss-canvas" aria-hidden="true"></canvas>
+
+  <!-- Minimal top editorial masthead -->
+  <header class="masthead">
+    <div class="masthead-left">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-title">ABYSSAL</span>
+      <span class="brand-meta">ISSUE 01 · BATHYPELAGIC EDITION</span>
+    </div>
+    <nav class="masthead-nav" aria-label="Depth chapters">
+      <a href="#zone-twilight">01 Twilight</a>
+      <a href="#zone-midnight">02 Midnight</a>
+      <a href="#zone-abyss">03 Abyss</a>
+      <button id="toggle-motion" class="hud-btn" type="button">Pause Motion</button>
+    </nav>
+  </header>
+
+  <!-- Vertical Depth Gauge (inspired by The Deep Sea, adapted for dark bioluminescent editorial) -->
+  <aside class="depth-gauge" aria-label="Current ocean depth">
+    <div class="gauge-readout">
+      <span class="gauge-label">DEPTH</span>
+      <strong id="depth-meters">200 m</strong>
+    </div>
+    <div class="gauge-track" aria-hidden="true">
+      <div id="gauge-fill" class="gauge-fill"></div>
+    </div>
+    <div class="gauge-readout">
+      <span class="gauge-label">PRESSURE</span>
+      <strong id="depth-pressure">21 bar</strong>
+    </div>
+  </aside>
+
+  <!-- Main Editorial Chapters -->
+  <main class="editorial">
+    <section id="zone-twilight" class="chapter chapter-hero" data-depth-start="200">
+      <p class="eyebrow">200 M — MESOPELAGIC TWILIGHT ZONE</p>
+      <h1 class="display-title">
+        Where Sunlight<br />
+        <em>Dissolves</em> Into<br />
+        Living Light
+      </h1>
+      <p class="lede">
+        Move across the water to disturb the heightfield, click to release a bioluminescent ripple,
+        and descend through three optical layers of the deep ocean.
+      </p>
+      <div class="hero-actions">
+        <a class="cta-pill" href="#zone-midnight">Descend to 1,200 m →</a>
+        <button id="pulse-btn" class="ghost-pill" type="button">Trigger Bioluminescence</button>
+      </div>
+    </section>
+
+    <section id="zone-midnight" class="chapter chapter-split" data-depth-start="1200">
+      <div class="chapter-header">
+        <p class="eyebrow">1,200 M — BATHYPELAGIC MIDNIGHT ZONE</p>
+        <h2>Beer-Lambert Absorption &amp; Refractive Optics</h2>
+      </div>
+
+      <div class="specimen-grid">
+        <article class="specimen-card" data-buoyancy="1.0" tabindex="0">
+          <span class="card-index">SPECIMEN 01</span>
+          <h3>470 nm Cyan Emission</h3>
+          <p>
+            Long red wavelengths vanish within the first ten meters. Below a thousand meters,
+            evolution converges on narrow-band 470 nm blue-cyan photons that travel farthest through water.
+          </p>
+          <div class="token-row">
+            <span class="swatch swatch-cyan"></span>
+            <code>#22f3ff · λ 470 nm</code>
+          </div>
+        </article>
+
+        <article class="specimen-card" data-buoyancy="1.35" tabindex="0">
+          <span class="card-index">SPECIMEN 02</span>
+          <h3>Heightfield Caustics</h3>
+          <p>
+            Every pointer stroke perturbs a live ping-pong wave buffer. Surface slope gradients bend
+            virtual rays into focused caustic filaments and chromatic edge dispersion.
+          </p>
+          <div class="token-row">
+            <span class="swatch swatch-indigo"></span>
+            <code>2D Wave PDE · GLSL</code>
+          </div>
+        </article>
+
+        <article class="specimen-card" data-buoyancy="0.85" tabindex="0">
+          <span class="card-index">SPECIMEN 03</span>
+          <h3>Liquid Metaball Lens</h3>
+          <p>
+            Smooth-minimum signed distance fields fuse orbiting micro-bubbles around the cursor,
+            creating an organic refractive meniscus without blocking editorial legibility.
+          </p>
+          <div class="token-row">
+            <span class="swatch swatch-violet"></span>
+            <code>smin() · Fresnel Rim</code>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="zone-abyss" class="chapter chapter-abyss" data-depth-start="3800">
+      <p class="eyebrow">3,800 M — ABYSSAL PLAIN</p>
+      <h2 class="abyss-quote">
+        “In total darkness, light is no longer illumination — it is language.”
+      </h2>
+      <div class="telemetry-strip">
+        <div>
+          <span class="meta-k">AMBIENT TEMP</span>
+          <span class="meta-v">1.8 °C</span>
+        </div>
+        <div>
+          <span class="meta-k">SOLAR FLUX</span>
+          <span class="meta-v">0.000%</span>
+        </div>
+        <div>
+          <span class="meta-k">RENDER PIPELINE</span>
+          <span class="meta-v" id="render-mode">WebGL2 Ping-Pong</span>
+        </div>
+        <div>
+          <span class="meta-k">INTERACTION</span>
+          <span class="meta-v">Move · Click · Scroll</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="hud-footer">
+    <span>#WEBGL2 · #HEIGHTFIELD · #BIOLUMINESCENCE · #EDITORIAL</span>
+    <span><kbd>Space</kbd> Pause · <kbd>B</kbd> Bio-Pulse · Zero-CDN Open Source</span>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

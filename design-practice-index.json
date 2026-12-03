@@ -1,0 +1,204 @@
+{
+  "schema_version": "design-practice-index/v1",
+  "exported_at": "2026-12-03T06:59:25.701270900+00:00",
+  "projects": [
+    {
+      "url": "https://brutalistwebsites.com/",
+      "title": "Brutalist Websites Archive",
+      "source": "curated-seed",
+      "summary": "Raw, unorthodox, high-contrast web layouts breaking conventional template patterns.",
+      "tags": [
+        "brutalist",
+        "editorial",
+        "typography",
+        "unconventional"
+      ],
+      "tech_stack": [
+        "HTML",
+        "CSS Grid"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://dialed.gg/",
+      "title": "Dialed.gg: Free Memory Games",
+      "source": "user-bookmark",
+      "summary": "Daily minimal memory games platform featuring tactile dark bento cards, radial light glows, and multi-layered elevation shadows.",
+      "tags": [
+        "bento",
+        "games",
+        "tactile",
+        "dark-cards",
+        "minimal"
+      ],
+      "tech_stack": [
+        "Canvas",
+        "CSS Animations"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://godly.website/",
+      "title": "Godly Curated Web Design",
+      "source": "curated-seed",
+      "summary": "Curated gallery of high-craft interactive websites, dark mode grids, and micro-interactions.",
+      "tags": [
+        "inspiration",
+        "minimal",
+        "interactive",
+        "motion"
+      ],
+      "tech_stack": [
+        "React",
+        "Framer Motion",
+        "WebGL"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://lenis.darkroom.engineering/",
+      "title": "Lenis Smooth Scroll Showcase",
+      "source": "curated-seed",
+      "summary": "Open-source smooth scroll library showcase with synchronized sticky sections and typographic cadence.",
+      "tags": [
+        "scroll",
+        "open-source",
+        "editorial",
+        "performance"
+      ],
+      "tech_stack": [
+        "Lenis",
+        "WebGL",
+        "CSS"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://magicui.design/",
+      "title": "Magic UI Animated Components",
+      "source": "curated-seed",
+      "summary": "Open-source animated landing page primitives, bento grids, marquees, and shimmer effects.",
+      "tags": [
+        "animation",
+        "bento",
+        "open-source",
+        "landing-page"
+      ],
+      "tech_stack": [
+        "React",
+        "Tailwind CSS",
+        "Motion"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://pursurer.github.io/ascii-koi/",
+      "title": "ASCII Koi",
+      "source": "user-bookmark",
+      "summary": "Interactive WebGL/Canvas ASCII Koi pond simulation with Geist Mono typography and multi-canvas rendering.",
+      "tags": [
+        "ascii",
+        "webgl",
+        "canvas",
+        "generative",
+        "interactive"
+      ],
+      "tech_stack": [
+        "WebGL",
+        "HTML5 Canvas"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://threejs.org/examples/",
+      "title": "Three.js Official Examples",
+      "source": "curated-seed",
+      "summary": "Open-source WebGL/WebGPU 3D scenes, post-processing shaders, and interactive physics demos.",
+      "tags": [
+        "3d",
+        "webgl",
+        "open-source",
+        "shaders"
+      ],
+      "tech_stack": [
+        "Three.js",
+        "GLSL",
+        "WebGPU"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://tympanus.net/codrops/",
+      "title": "Codrops Creative Web Experiments",
+      "source": "curated-seed",
+      "summary": "Experimental frontend demos, WebGL shaders, kinetic typography, and scroll transitions.",
+      "tags": [
+        "webgl",
+        "motion",
+        "shaders",
+        "experimental"
+      ],
+      "tech_stack": [
+        "Three.js",
+        "GSAP",
+        "Lenis"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://tympanus.net/Demos/ClothCarousel/",
+      "title": "DomGL Cloth | Codrops",
+      "source": "user-bookmark",
+      "summary": "WebGPU cloth simulation carousel blending DOM poster typography with real-time cloth physics and horizontal scroll/drag.",
+      "tags": [
+        "webgpu",
+        "cloth",
+        "carousel",
+        "simulation",
+        "editorial"
+      ],
+      "tech_stack": [
+        "WebGPU",
+        "Nuxt.js",
+        "GSAP"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://ui.shadcn.com/",
+      "title": "shadcn/ui Design System",
+      "source": "curated-seed",
+      "summary": "Open-source accessible component architecture built with Tailwind CSS and Radix primitives.",
+      "tags": [
+        "design-system",
+        "components",
+        "open-source",
+        "minimal"
+      ],
+      "tech_stack": [
+        "React",
+        "Tailwind CSS",
+        "Radix UI"
+      ],
+      "approved_for_view": true
+    },
+    {
+      "url": "https://www.awwwards.com/websites/",
+      "title": "Awwwards Showcase Directory",
+      "source": "curated-seed",
+      "summary": "Awarded digital experiences showcasing bold art direction, kinetic scroll, and custom cursors.",
+      "tags": [
+        "awards",
+        "art-direction",
+        "scroll",
+        "motion"
+      ],
+      "tech_stack": [
+        "GSAP",
+        "WebGL",
+        "Custom CSS"
+      ],
+      "approved_for_view": true
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Design Practice Inspector</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="panel">
+    <header class="header">
+      <div>
+        <h1>Design Practice</h1>
+        <p class="subtitle">Privacy-First MCP Inspector</p>
+      </div>
+      <span id="status-badge" class="badge badge-off">disconnected</span>
+    </header>
+
+    <section id="warning-box" class="warning-box hidden">
+      <div class="warning-header">
+        <strong>Access Blocked</strong>
+        <button id="clear-warnings" class="btn-link" type="button">Clear</button>
+      </div>
+      <ul id="warning-list" class="warning-list"></ul>
+    </section>
+
+    <section class="card">
+      <label class="label" for="token-input">Bridge Token (from <code>design-practice-mcp token</code>)</label>
+      <input id="token-input" type="password" placeholder="Paste 64-char hex token..." autocomplete="off" />
+      <div class="row">
+        <div class="field-sm">
+          <label class="label" for="port-input">Port</label>
+          <input id="port-input" type="number" value="49152" min="1024" max="65535" />
+        </div>
+        <button id="save-btn" class="btn btn-primary" type="button">Connect</button>
+      </div>
+    </section>
+
+    <section class="actions">
+      <button id="pick-btn" class="btn btn-accent" type="button">Pick Element for Agent</button>
+      <div class="meta-row">
+        <span id="agent-tabs-count">Isolated Agent Tabs: 0</span>
+        <button id="close-tabs-btn" class="btn-danger-sm" type="button">Close All</button>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

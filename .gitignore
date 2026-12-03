@@ -1,0 +1,22 @@
+# Rust
+/target/
+Cargo.lock
+
+# Node / Browser Extension
+node_modules/
+extension/dist/
+extension/.vite/
+*.tsbuildinfo
+
+# Local runtime state / secrets / DBs
+*.db
+*.sqlite
+*.sqlite3
+*.token
+.env
+.env.*
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp
