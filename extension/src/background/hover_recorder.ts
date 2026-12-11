@@ -1,3 +1,6 @@
+declare const __TARGET_FIREFOX__: boolean | undefined;
+const IS_FIREFOX = typeof __TARGET_FIREFOX__ !== 'undefined' && __TARGET_FIREFOX__;
+
 export interface Point2D {
   x: number;
   y: number;
@@ -16,6 +19,9 @@ export interface PointerGestureOptions {
 }
 
 export async function ensureOffscreenDocument() {
+  if (IS_FIREFOX || typeof chrome === 'undefined' || typeof chrome.offscreen === 'undefined') {
+    throw new Error('chrome.offscreen API is not available in this browser');
+  }
   const existing = await chrome.offscreen.hasDocument();
   if (existing) return;
   await chrome.offscreen.createDocument({
@@ -23,6 +29,53 @@ export async function ensureOffscreenDocument() {
     reasons: [chrome.offscreen.Reason.BLOBS],
     justification: 'Encode hover screencast frames to WebM and crop PNG screenshots locally.',
   });
+}
+
+export async function cropScreenshot(
+  dataUrl: string,
+  bounds: { x: number; y: number; width: number; height: number; devicePixelRatio: number },
+): Promise<string> {
+  if (!IS_FIREFOX && typeof chrome !== 'undefined' && typeof chrome.offscreen !== 'undefined') {
+    await ensureOffscreenDocument();
+    const cropped = (await chrome.runtime.sendMessage({
+      type: 'OFFSCREEN_CROP_PNG',
+      dataUrl,
+      bounds,
+    })) as { ok: boolean; base64?: string };
+    return cropped?.ok && cropped.base64 ? cropped.base64 : (dataUrl.split(',')[1] ?? '');
+  }
+
+  // Firefox MV3 Event Page fallback using OffscreenCanvas + createImageBitmap
+  if (typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap !== 'undefined') {
+    try {
+      const resp = await fetch(dataUrl);
+      const blob = await resp.blob();
+      const bmp = await createImageBitmap(blob);
+      const dpr = bounds.devicePixelRatio || 1;
+      const sx = Math.max(0, Math.round(bounds.x * dpr));
+      const sy = Math.max(0, Math.round(bounds.y * dpr));
+      const sw = Math.min(bmp.width - sx, Math.max(1, Math.round(bounds.width * dpr)));
+      const sh = Math.min(bmp.height - sy, Math.max(1, Math.round(bounds.height * dpr)));
+      const canvas = new OffscreenCanvas(sw, sh);
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+        bmp.close();
+        const outBlob = await canvas.convertToBlob({ type: 'image/png' });
+        const bytes = new Uint8Array(await outBlob.arrayBuffer());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+      bmp.close();
+    } catch {
+      // Fallback to uncropped screenshot below
+    }
+  }
+
+  return dataUrl.split(',')[1] ?? '';
 }
 
 export function evalQuadraticBezier(p0: Point2D, p1: Point2D, p2: Point2D, t: number): Point2D {
@@ -39,6 +92,11 @@ export async function recordHoverAnimation(
   durationMs: number,
   keyframeCount: number,
 ): Promise<Record<string, unknown>> {
+  if (IS_FIREFOX || typeof chrome === 'undefined' || !chrome.debugger) {
+    throw new Error(
+      'Hover animation recording requires Chromium (chrome.debugger API is unavailable in Firefox).',
+    );
+  }
   await ensureOffscreenDocument();
   await chrome.tabs.update(tabId, { active: true });
 
@@ -190,6 +248,11 @@ export async function recordPointerGesture(
   tabId: number,
   opts: PointerGestureOptions,
 ): Promise<Record<string, unknown>> {
+  if (IS_FIREFOX || typeof chrome === 'undefined' || !chrome.debugger) {
+    throw new Error(
+      'Pointer gesture recording requires Chromium (chrome.debugger API is unavailable in Firefox).',
+    );
+  }
   await ensureOffscreenDocument();
   await chrome.tabs.update(tabId, { active: true });
 
@@ -391,6 +454,7 @@ async function moveMouseSmooth(
   steps: number,
   totalMs: number,
 ) {
+  if (IS_FIREFOX) return;
   const stepDelay = Math.max(12, Math.round(totalMs / steps));
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;

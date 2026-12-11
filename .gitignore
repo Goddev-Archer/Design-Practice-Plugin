@@ -5,6 +5,8 @@ Cargo.lock
 # Node / Browser Extension
 node_modules/
 extension/dist/
+extension/dist-firefox/
+extension/artifacts/
 extension/.vite/
 *.tsbuildinfo
 

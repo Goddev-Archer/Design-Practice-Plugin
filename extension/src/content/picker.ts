@@ -37,17 +37,29 @@ function startElementPicker() {
 
   const box = document.createElement('div');
   box.style.cssText =
-    'position:fixed;border:2px solid #38bdf8;background:rgba(56,189,248,0.14);border-radius:4px;pointer-events:none;transition:all 60ms ease-out;display:none;';
+    'position:fixed;border:1.5px solid #38bdf8;background:rgba(56,189,248,0.12);border-radius:4px;pointer-events:none;transition:left 50ms ease-out,top 50ms ease-out,width 50ms ease-out,height 50ms ease-out;display:none;';
 
   const label = document.createElement('div');
   label.style.cssText =
-    'position:fixed;background:#0f172a;color:#f8fafc;font:600 11px/1.3 ui-monospace,monospace;padding:4px 8px;border-radius:4px;border:1px solid #38bdf8;pointer-events:none;display:none;white-space:nowrap;';
+    'position:fixed;background:#09090b;color:#fafafa;font:600 11px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 7px;border-radius:5px;border:1px solid rgba(255,255,255,0.16);box-shadow:0 4px 12px rgba(0,0,0,0.45);pointer-events:none;display:none;white-space:nowrap;';
 
   const banner = document.createElement('div');
-  banner.textContent = 'Design Practice Picker: Hover & click an element to send to AI Agent (ESC to cancel)';
   banner.style.cssText =
-    'position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#0f172a;color:#f8fafc;font:600 12px/1.4 system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:1px solid #38bdf8;box-shadow:0 8px 24px rgba(0,0,0,0.35);pointer-events:none;';
+    'position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(9,9,11,0.92);backdrop-filter:blur(8px);color:#fafafa;font:500 12px/1.3 system-ui,-apple-system,sans-serif;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);box-shadow:0 10px 28px rgba(0,0,0,0.45);pointer-events:none;white-space:nowrap;';
 
+  const dot = document.createElement('span');
+  dot.style.cssText =
+    'width:7px;height:7px;border-radius:50%;background:#38bdf8;flex-shrink:0;';
+
+  const bannerText = document.createElement('span');
+  bannerText.textContent = 'Click an element to send to AI Agent';
+
+  const escKey = document.createElement('kbd');
+  escKey.textContent = 'Esc';
+  escKey.style.cssText =
+    'font:600 10px/1 ui-monospace,SFMono-Regular,monospace;color:#a1a1aa;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:4px;padding:3px 5px;';
+
+  banner.append(dot, bannerText, escKey);
   shadow.append(box, label, banner);
   document.documentElement.appendChild(host);
 
@@ -73,8 +85,17 @@ function startElementPicker() {
 
     label.style.display = 'block';
     label.textContent = `${el.tagName.toLowerCase()} · ${Math.round(rect.width)}×${Math.round(rect.height)}`;
-    label.style.left = `${Math.max(8, rect.left)}px`;
-    label.style.top = `${Math.max(8, rect.top - 26)}px`;
+    const labelRect = label.getBoundingClientRect();
+    const clampedLeft = Math.max(
+      8,
+      Math.min(rect.left, window.innerWidth - labelRect.width - 8),
+    );
+    const preferredTop =
+      rect.top >= labelRect.height + 10
+        ? rect.top - labelRect.height - 6
+        : Math.min(window.innerHeight - labelRect.height - 8, rect.bottom + 6);
+    label.style.left = `${clampedLeft}px`;
+    label.style.top = `${Math.max(8, preferredTop)}px`;
   };
 
   const onClick = (ev: MouseEvent) => {

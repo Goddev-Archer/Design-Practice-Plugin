@@ -73,4 +73,12 @@ export interface SecurityWarning {
   timestamp: string;
   reason: string;
   target: string;
+  count?: number;
+}
+
+export interface IsolatedTabInfo {
+  tabId: number;
+  url: string;
+  title: string;
+  active: boolean;
 }

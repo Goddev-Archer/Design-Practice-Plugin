@@ -5,7 +5,7 @@ import type {
   SecurityWarning,
 } from '../shared/protocol';
 import {
-  ensureOffscreenDocument,
+  cropScreenshot,
   recordHoverAnimation,
   recordPointerGesture,
   type Point2D,
@@ -17,6 +17,8 @@ const DEFAULT_BRIDGE_PORT = 49152;
 let ws: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let connectionStatus: 'disconnected' | 'connecting' | 'connected' | 'error' = 'disconnected';
+let lastConnectionError: string | null = null;
+let manualDisconnect = false;
 
 async function getConfig() {
   const stored = await chrome.storage.local.get(['bridgeToken', 'bridgePort']);
@@ -45,18 +47,30 @@ async function saveAgentGroupId(groupId: number | null) {
   await chrome.storage.session.set({ agentGroupId: groupId });
 }
 
-async function recordSecurityWarning(reason: string, target: string) {
-  const warning: SecurityWarning = {
-    timestamp: new Date().toISOString(),
-    reason,
-    target,
-  };
-
+async function recordSecurityWarning(reason: string, rawTarget: string) {
+  const target = rawTarget.trim();
+  const timestamp = new Date().toISOString();
   const stored = await chrome.storage.local.get(['securityWarnings']);
   const list = Array.isArray(stored.securityWarnings)
     ? (stored.securityWarnings as SecurityWarning[])
     : [];
-  const next = [warning, ...list].slice(0, 20);
+
+  let next: SecurityWarning[];
+  const head = list[0];
+  if (head && head.reason === reason && head.target === target) {
+    next = [
+      { ...head, timestamp, count: (head.count ?? 1) + 1 },
+      ...list.slice(1),
+    ];
+  } else {
+    const warning: SecurityWarning = {
+      timestamp,
+      reason,
+      target,
+      count: 1,
+    };
+    next = [warning, ...list].slice(0, 20);
+  }
   await chrome.storage.local.set({ securityWarnings: next });
 
   // Visual badge + desktop notification popup
@@ -65,14 +79,19 @@ async function recordSecurityWarning(reason: string, target: string) {
 
   chrome.notifications.create({
     type: 'basic',
-    iconUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
-    title: 'Design Practice Inspector: Zugriff blockiert',
-    message: `${reason}\nZiel: ${target}`,
+    iconUrl: 'icons/icon128.png',
+    title: 'Design Practice Inspector: Access Blocked',
+    message: target ? `${reason}\nTarget: ${target}` : reason,
     priority: 2,
   });
 
   if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ event: 'security_warning', payload: warning }));
+    ws.send(
+      JSON.stringify({
+        event: 'security_warning',
+        payload: { timestamp, reason, target },
+      }),
+    );
   }
 }
 
@@ -80,11 +99,11 @@ async function assertAgentTab(tabId: number, actionName: string): Promise<chrome
   const agentTabs = await getAgentTabIds();
   if (!agentTabs.has(tabId)) {
     await recordSecurityWarning(
-      `Agent versuchte '${actionName}' auf nicht freigegebenem Tab`,
-      `tabId=${tabId}`,
+      `Agent attempted '${actionName}' on an unapproved tab`,
+      `tab #${tabId}`,
     );
     throw new Error(
-      `Tab-Isolation-Verletzung: Tab ${tabId} ist nicht Teil der isolierten Agent-Tab-Group.`,
+      `Tab isolation violation: Tab ${tabId} is not part of the isolated Agent Tab Group.`,
     );
   }
   const tab = await chrome.tabs.get(tabId);
@@ -92,9 +111,15 @@ async function assertAgentTab(tabId: number, actionName: string): Promise<chrome
 }
 
 async function connectBridge() {
+  if (manualDisconnect) {
+    connectionStatus = 'disconnected';
+    return;
+  }
   const { token, port } = await getConfig();
   if (!token) {
     connectionStatus = 'disconnected';
+    lastConnectionError = null;
+    await chrome.action.setBadgeText({ text: '' }).catch(() => {});
     return;
   }
 
@@ -103,12 +128,15 @@ async function connectBridge() {
   }
 
   connectionStatus = 'connecting';
+  let opened = false;
   const url = `ws://127.0.0.1:${port}/?token=${encodeURIComponent(token)}`;
   const socket = new WebSocket(url);
   ws = socket;
 
   socket.onopen = () => {
+    opened = true;
     connectionStatus = 'connected';
+    lastConnectionError = null;
     chrome.action.setBadgeText({ text: 'ON' });
     chrome.action.setBadgeBackgroundColor({ color: '#0ea5e9' });
   };
@@ -129,16 +157,28 @@ async function connectBridge() {
 
   socket.onerror = () => {
     connectionStatus = 'error';
+    lastConnectionError = `Unable to reach local bridge on 127.0.0.1:${port}.`;
   };
 
   socket.onclose = () => {
     if (ws === socket) ws = null;
-    connectionStatus = 'disconnected';
+    if (manualDisconnect) {
+      connectionStatus = 'disconnected';
+      lastConnectionError = null;
+      return;
+    }
+    if (!opened && connectionStatus !== 'error') {
+      connectionStatus = 'error';
+      lastConnectionError = `Bridge connection closed on port ${port}. Check token & server.`;
+    } else if (opened) {
+      connectionStatus = 'disconnected';
+    }
     scheduleReconnect();
   };
 }
 
 function scheduleReconnect() {
+  if (manualDisconnect) return;
   if (reconnectTimer) clearTimeout(reconnectTimer);
   reconnectTimer = setTimeout(() => {
     void connectBridge();
@@ -210,7 +250,7 @@ async function handleBridgeRequest(req: BridgeRequest): Promise<BridgeResponse> 
         return { id: req.id, ok: true, data: { tabs } };
       }
       case 'show_warning': {
-        const reason = String(req.payload.reason ?? 'Unberechtigter Zugriff blockiert');
+        const reason = String(req.payload.reason ?? 'Unauthorized access blocked');
         const target = String(req.payload.target ?? 'unknown');
         await recordSecurityWarning(reason, target);
         return { id: req.id, ok: true, data: { notified: true } };
@@ -230,7 +270,7 @@ async function handleBridgeRequest(req: BridgeRequest): Promise<BridgeResponse> 
 async function openIsolatedAgentTab(url: string): Promise<chrome.tabs.Tab> {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    await recordSecurityWarning('Blockiertes URL-Schema', url);
+    await recordSecurityWarning('Blocked unsafe URL scheme', url);
     throw new Error(`Unsafe URL scheme: ${parsed.protocol}`);
   }
 
@@ -372,15 +412,7 @@ async function inspectTab(
     try {
       const dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
       if (payload.targetBounds) {
-        await ensureOffscreenDocument();
-        const cropped = (await chrome.runtime.sendMessage({
-          type: 'OFFSCREEN_CROP_PNG',
-          dataUrl,
-          bounds: payload.targetBounds,
-        })) as { ok: boolean; base64?: string };
-        payload.screenshotBase64 = cropped?.ok
-          ? cropped.base64
-          : dataUrl.split(',')[1] ?? '';
+        payload.screenshotBase64 = await cropScreenshot(dataUrl, payload.targetBounds);
       } else {
         payload.screenshotBase64 = dataUrl.split(',')[1] ?? '';
       }
@@ -537,21 +569,43 @@ async function listIsolatedAgentTabs() {
   return out;
 }
 
+function isBlankNewTabUrl(rawUrl: string): boolean {
+  return (
+    rawUrl === '' ||
+    rawUrl === 'about:blank' ||
+    rawUrl === 'chrome://newtab/' ||
+    rawUrl === 'edge://newtab/'
+  );
+}
+
 // Sync tabs dragged into or out of the isolated Agent Tab Group
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (changeInfo.groupId === undefined) return;
+  if (changeInfo.groupId === undefined && changeInfo.url === undefined) return;
   const agentGroupIds = await findAgentGroupIds();
   if (agentGroupIds.size === 0) return;
 
+  const currentGroupId = changeInfo.groupId ?? tab.groupId;
   const agentTabs = await getAgentTabIds();
-  if (agentGroupIds.has(changeInfo.groupId)) {
-    if (isSafePublicHttpUrl(tab.url)) {
-      agentTabs.add(tabId);
-      await saveAgentTabIds(agentTabs);
+  if (typeof currentGroupId === 'number' && agentGroupIds.has(currentGroupId)) {
+    const candidateUrl = (tab.url || tab.pendingUrl || '').trim();
+    if (isBlankNewTabUrl(candidateUrl)) {
+      if (agentTabs.delete(tabId)) {
+        await saveAgentTabIds(agentTabs);
+      }
+      return;
+    }
+    if (isSafePublicHttpUrl(candidateUrl)) {
+      if (!agentTabs.has(tabId)) {
+        agentTabs.add(tabId);
+        await saveAgentTabIds(agentTabs);
+      }
     } else {
+      if (agentTabs.delete(tabId)) {
+        await saveAgentTabIds(agentTabs);
+      }
       await recordSecurityWarning(
-        'Tab in Agent-Gruppe hat unsichere/lokale URL und bleibt gesperrt',
-        tab.url ?? `tabId=${tabId}`,
+        'Tab in Agent Group has an unsafe or local URL and remains blocked',
+        candidateUrl || `tab #${tabId}`,
       );
     }
   } else if (agentTabs.delete(tabId)) {
@@ -572,14 +626,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'POPUP_GET_STATUS') {
     Promise.all([
       getConfig(),
-      getAgentTabIds(),
+      listIsolatedAgentTabs(),
       chrome.storage.local.get(['securityWarnings']),
-    ]).then(([cfg, tabs, stored]) => {
+    ]).then(([cfg, agentTabs, stored]) => {
       sendResponse({
         status: connectionStatus,
+        lastError: lastConnectionError,
         hasToken: Boolean(cfg.token),
         port: cfg.port,
-        agentTabIds: Array.from(tabs),
+        agentTabIds: agentTabs.map((t) => t.tabId),
+        agentTabs,
         warnings: stored.securityWarnings ?? [],
       });
     });
@@ -587,28 +643,94 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg?.type === 'POPUP_SAVE_CONFIG') {
+    manualDisconnect = false;
+    lastConnectionError = null;
     chrome.storage.local
       .set({ bridgeToken: msg.token, bridgePort: msg.port || DEFAULT_BRIDGE_PORT })
       .then(() => {
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
         ws?.close();
+        ws = null;
         return connectBridge();
       })
-      .then(() => sendResponse({ ok: true }));
+      .then(() => {
+        setTimeout(() => {
+          sendResponse({ ok: true, status: connectionStatus, lastError: lastConnectionError });
+        }, 250);
+      });
+    return true;
+  }
+
+  if (msg?.type === 'POPUP_DISCONNECT') {
+    manualDisconnect = true;
+    lastConnectionError = null;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    ws?.close();
+    ws = null;
+    connectionStatus = 'disconnected';
+    chrome.action
+      .setBadgeText({ text: '' })
+      .catch(() => {})
+      .finally(() => sendResponse({ ok: true }));
     return true;
   }
 
   if (msg?.type === 'POPUP_START_PICKER') {
     chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
       if (!tab?.id) {
-        sendResponse({ ok: false, error: 'No active tab' });
+        sendResponse({ ok: false, error: 'No active tab found.' });
         return;
       }
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: ['picker.js'],
-      });
-      sendResponse({ ok: true });
+      try {
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['picker.js'],
+        });
+        sendResponse({ ok: true });
+      } catch (err: unknown) {
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        const friendly = rawMsg.includes('Cannot access')
+          ? 'Cannot pick elements on browser system pages. Open a regular webpage first.'
+          : rawMsg;
+        sendResponse({ ok: false, error: friendly });
+      }
     });
+    return true;
+  }
+
+  if (msg?.type === 'POPUP_FOCUS_TAB') {
+    const tabId = Number(msg.tabId);
+    chrome.tabs
+      .get(tabId)
+      .then(async (tab) => {
+        if (tab.windowId) {
+          await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+        }
+        await chrome.tabs.update(tabId, { active: true });
+        sendResponse({ ok: true });
+      })
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
+  if (msg?.type === 'POPUP_CLOSE_TAB') {
+    const tabId = Number(msg.tabId);
+    chrome.tabs
+      .remove(tabId)
+      .catch(() => {})
+      .finally(async () => {
+        const ids = await getAgentTabIds();
+        if (ids.delete(tabId)) {
+          await saveAgentTabIds(ids);
+        }
+        sendResponse({ ok: true });
+      });
     return true;
   }
 
@@ -642,15 +764,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       let screenshotBase64 = dataUrl.split(',')[1] ?? '';
       const inspection = msg.inspection as InspectionPayload;
       if (inspection?.targetBounds) {
-        await ensureOffscreenDocument();
-        const cropped = (await chrome.runtime.sendMessage({
-          type: 'OFFSCREEN_CROP_PNG',
-          dataUrl,
-          bounds: inspection.targetBounds,
-        })) as { ok: boolean; base64?: string };
-        if (cropped?.ok && cropped.base64) {
-          screenshotBase64 = cropped.base64;
-        }
+        screenshotBase64 = await cropScreenshot(dataUrl, inspection.targetBounds);
       }
 
       if (ws && ws.readyState === WebSocket.OPEN) {

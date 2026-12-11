@@ -1,0 +1,226 @@
+name: Extension CI/CD (Chromium & Firefox)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+  build:
+    name: Build & Package (${{ matrix.browser }})
+    needs: check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    defaults:
+      run:
+        working-directory: extension
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build ${{ matrix.browser }} extension
+        run: npm run build:${{ matrix.browser }}
+
+      - name: Verify bundle integrity & OPSEC (no sourcemaps)
+        shell: bash
+        run: |
+          if [ "${{ matrix.browser }}" = "chromium" ]; then
+            OUT_DIR="dist"
+            test -f "$OUT_DIR/offscreen.html"
+            test -f "$OUT_DIR/offscreen.js"
+          else
+            OUT_DIR="dist-firefox"
+            jq -e '.browser_specific_settings.gecko.id' "$OUT_DIR/manifest.json" >/dev/null
+            jq -e '.background.scripts | index("background.js") != null' "$OUT_DIR/manifest.json" >/dev/null
+          fi
+
+          test -f "$OUT_DIR/manifest.json"
+          test -f "$OUT_DIR/background.js"
+          test -f "$OUT_DIR/popup.html"
+          test -f "$OUT_DIR/popup.css"
+          test -f "$OUT_DIR/popup.js"
+          test -f "$OUT_DIR/inspector.js"
+          test -f "$OUT_DIR/picker.js"
+          test -f "$OUT_DIR/icons/icon128.png"
+
+          if find "$OUT_DIR" -name '*.map' | grep -q .; then
+            echo "Error: sourcemap files found in $OUT_DIR"
+            exit 1
+          fi
+
+      - name: Lint Firefox WebExtension (web-ext)
+        if: matrix.browser == 'firefox'
+        run: npx --yes web-ext@10.9.0 lint --source-dir dist-firefox --warnings-as-errors
+
+      - name: Package Chromium archive (.zip)
+        if: matrix.browser == 'chromium'
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          VERSION=$(jq -r '.version' dist/manifest.json)
+          PKG_NAME="design-practice-inspector-chromium-v${VERSION}.zip"
+          (cd dist && zip -r -X "../artifacts/${PKG_NAME}" .)
+          (cd artifacts && sha256sum "${PKG_NAME}" > "${PKG_NAME}.sha256")
+
+      - name: Package Firefox archive (.xpi)
+        if: matrix.browser == 'firefox'
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          VERSION=$(jq -r '.version' dist-firefox/manifest.json)
+          PKG_NAME="design-practice-inspector-firefox-v${VERSION}.xpi"
+          npx --yes web-ext@10.9.0 build \
+            --source-dir dist-firefox \
+            --artifacts-dir artifacts \
+            --filename "${PKG_NAME}" \
+            --overwrite-dest
+          (cd artifacts && sha256sum "${PKG_NAME}" > "${PKG_NAME}.sha256")
+
+      - name: Upload ${{ matrix.browser }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-${{ matrix.browser }}
+          path: extension/artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish Extension Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built extension artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Optionally sign Firefox add-on via AMO
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        shell: bash
+        run: |
+          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+            echo "AMO credentials detected; signing Firefox package..."
+            cd extension
+            npm ci
+            npm run build:firefox
+            npx --yes web-ext@10.9.0 sign \
+              --source-dir dist-firefox \
+              --artifacts-dir ../release-artifacts \
+              --channel unlisted \
+              --api-key "$AMO_JWT_ISSUER" \
+              --api-secret "$AMO_JWT_SECRET"
+          else
+            echo "AMO_JWT_ISSUER / AMO_JWT_SECRET not set; publishing unsigned .xpi for manual/dev installation."
+          fi
+
+      - name: Generate combined SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-artifacts
+          rm -f *.sha256 SHA256SUMS.txt
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="Design Practice Inspector ${TAG}"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" release-artifacts/* --clobber
+            else
+              gh release create "$TAG" release-artifacts/* \
+                --title "$TITLE" \
+                --generate-notes
+            fi
+          else
+            TAG="dev-builds"
+            SHORT_SHA="${GITHUB_SHA::7}"
+            TITLE="Design Practice Inspector (Dev Builds)"
+            NOTES="Automated rolling development builds from \`main\` (\`${SHORT_SHA}\`)."
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push origin -f "refs/tags/${TAG}"
+
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              for asset in $(gh release view "$TAG" --json assets --jq '.assets[].name'); do
+                gh release delete-asset "$TAG" "$asset" -y
+              done
+              gh release upload "$TAG" release-artifacts/* --clobber
+              gh release edit "$TAG" \
+                --title "$TITLE" \
+                --notes "$NOTES" \
+                --prerelease
+            else
+              gh release create "$TAG" release-artifacts/* \
+                --title "$TITLE" \
+                --notes "$NOTES" \
+                --prerelease
+            fi
+          fi
