@@ -164,12 +164,35 @@ jobs:
             cd extension
             npm ci
             npm run build:firefox
+
+            BASE_VERSION=$(jq -r '.version' dist-firefox/manifest.json)
+            if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+              SIGN_VERSION="${BASE_VERSION}"
+            else
+              # AMO requires strictly unique numeric versions per submission (max 4 dot-separated numbers)
+              SIGN_VERSION="${BASE_VERSION}.${GITHUB_RUN_NUMBER}"
+              jq --arg v "$SIGN_VERSION" '.version = $v' dist-firefox/manifest.json > dist-firefox/manifest.tmp.json
+              mv dist-firefox/manifest.tmp.json dist-firefox/manifest.json
+            fi
+
+            echo "Signing Firefox add-on version ${SIGN_VERSION}..."
+            mkdir -p ../signed-out
             npx --yes web-ext@10.9.0 sign \
               --source-dir dist-firefox \
-              --artifacts-dir ../release-artifacts \
+              --artifacts-dir ../signed-out \
               --channel unlisted \
               --api-key "$AMO_JWT_ISSUER" \
               --api-secret "$AMO_JWT_SECRET"
+
+            SIGNED_XPI=$(find ../signed-out -maxdepth 1 -name '*.xpi' | head -n 1)
+            if [ -z "$SIGNED_XPI" ]; then
+              echo "Error: web-ext sign succeeded without producing an .xpi file"
+              exit 1
+            fi
+
+            rm -f ../release-artifacts/*.xpi
+            mv "$SIGNED_XPI" "../release-artifacts/design-practice-inspector-firefox-v${SIGN_VERSION}-signed.xpi"
+            rm -rf ../signed-out
           else
             echo "AMO_JWT_ISSUER / AMO_JWT_SECRET not set; publishing unsigned .xpi for manual/dev installation."
           fi
